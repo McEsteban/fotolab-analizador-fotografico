@@ -1,4 +1,4 @@
-name: Pruebas
+name: Tests
 
 on:
   push:
@@ -7,7 +7,7 @@ on:
 
 jobs:
   api:
-    name: Motor de análisis y API (FastAPI)
+    name: Analysis engine and API (FastAPI)
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: backend } }
     steps:
@@ -18,7 +18,7 @@ jobs:
       - run: pytest -q
 
   pantallas:
-    name: Pantallas (React + Vite)
+    name: Frontend (React + Vite)
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: frontend } }
     steps:

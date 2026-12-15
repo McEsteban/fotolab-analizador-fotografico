@@ -1,7 +1,7 @@
 """
-Motor de análisis de FotoLab: calidad técnica de una fotografía y sus metadatos.
+FotoLab analysis engine: a photo's technical quality and its metadata.
 
-Todo se calcula en memoria con Pillow y NumPy; la imagen nunca se guarda en disco.
+Everything is computed in memory with Pillow and NumPy; the image is never written to disk.
 """
 from __future__ import annotations
 
@@ -11,35 +11,35 @@ from dataclasses import dataclass
 import numpy as np
 from PIL import ExifTags, Image, ImageOps
 
-# Protección contra "bombas de descompresión" (imágenes diminutas en bytes que ocupan gigas al abrirse)
+# Protection against "decompression bombs" (images that are tiny in bytes but take gigabytes once opened)
 Image.MAX_IMAGE_PIXELS = 60_000_000
-LADO_ANALISIS = 1024          # se reduce a este tamaño para que las medidas no dependan de la resolución
+LADO_ANALISIS = 1024          # downscaled to this size so the measurements do not depend on resolution
 FORMATOS = {"JPEG", "PNG", "WEBP"}
 
 
 class ImagenInvalida(ValueError):
-    """El archivo no es una imagen admitida."""
+    """The file is not a supported image."""
 
 
-# ---------------------------------------------------------------- carga
+# ---------------------------------------------------------------- loading
 def abrir(datos: bytes) -> Image.Image:
     try:
         img = Image.open(io.BytesIO(datos))
         img.load()
     except Image.DecompressionBombError as e:
-        raise ImagenInvalida("La imagen es demasiado grande (más de 60 megapíxeles).") from e
-    except Exception as e:  # Pillow lanza distintos errores según el formato roto
-        raise ImagenInvalida("El archivo no es una imagen válida.") from e
+        raise ImagenInvalida("The image is too large (more than 60 megapixels).") from e
+    except Exception as e:  # Pillow raises different errors depending on the broken format
+        raise ImagenInvalida("The file is not a valid image.") from e
     if img.format not in FORMATOS:
-        raise ImagenInvalida(f"Formato no admitido ({img.format}). Use JPG, PNG o WEBP.")
+        raise ImagenInvalida(f"Unsupported format ({img.format}). Use JPG, PNG or WEBP.")
     return img
 
 
 def _rgb_reducida(img: Image.Image) -> np.ndarray:
-    """Imagen orientada correctamente, en RGB y con su lado mayor en LADO_ANALISIS px, como float32."""
+    """Correctly oriented RGB image with its longest side at LADO_ANALISIS px, as float32."""
     img = ImageOps.exif_transpose(img)
     if img.mode in ("RGBA", "LA") or (img.mode == "P" and "transparency" in img.info):
-        fondo = Image.new("RGB", img.size, (255, 255, 255))   # la transparencia se evalúa sobre blanco
+        fondo = Image.new("RGB", img.size, (255, 255, 255))   # transparency is evaluated over white
         fondo.paste(img.convert("RGBA"), mask=img.convert("RGBA").split()[-1])
         img = fondo
     img = img.convert("RGB")
@@ -55,13 +55,13 @@ def _entre(x: float, lo: float = 0, hi: float = 100) -> float:
     return float(max(lo, min(hi, x)))
 
 
-# ---------------------------------------------------------------- métricas
+# ---------------------------------------------------------------- metrics
 @dataclass
 class Metrica:
     puntaje: float     # 0–100
     veredicto: str
     consejo: str
-    valor: float       # medida cruda, para quien quiera el detalle
+    valor: float       # raw measurement, for anyone who wants the detail
 
     def dict(self):
         return {"puntaje": round(self.puntaje), "veredicto": self.veredicto, "consejo": self.consejo,
@@ -69,18 +69,18 @@ class Metrica:
 
 
 def nitidez(lum: np.ndarray) -> Metrica:
-    """Varianza del Laplaciano: los bordes definidos producen cambios bruscos entre píxeles vecinos."""
+    """Variance of the Laplacian: sharp edges produce abrupt changes between neighboring pixels."""
     c = lum[1:-1, 1:-1]
     lap = lum[:-2, 1:-1] + lum[2:, 1:-1] + lum[1:-1, :-2] + lum[1:-1, 2:] - 4 * c
     var = float(lap.var())
     puntaje = _entre((np.log10(var + 1) - 1.0) / 2.0 * 100)      # var≈10 → 0 · var≈1000 → 100
     if puntaje < 35:
-        return Metrica(puntaje, "Desenfocada o movida",
-                       "Apoye el teléfono o use más luz para una velocidad de obturación más rápida, y toque la pantalla para enfocar.", var)
+        return Metrica(puntaje, "Blurry or shaken",
+                       "Steady the phone or add more light for a faster shutter speed, and tap the screen to focus.", var)
     if puntaje < 60:
-        return Metrica(puntaje, "Nitidez aceptable",
-                       "Para más detalle, sostenga la cámara con firmeza y enfoque en el sujeto principal.", var)
-    return Metrica(puntaje, "Nítida", "Los bordes están bien definidos.", var)
+        return Metrica(puntaje, "Acceptable sharpness",
+                       "For more detail, hold the camera steady and focus on the main subject.", var)
+    return Metrica(puntaje, "Sharp", "Edges are well defined.", var)
 
 
 def exposicion(lum: np.ndarray) -> tuple[Metrica, dict]:
@@ -89,19 +89,19 @@ def exposicion(lum: np.ndarray) -> tuple[Metrica, dict]:
     empastadas = float((lum <= 5).mean() * 100)
     puntaje = _entre(100 - abs(media - 125) * 0.9 - quemadas * 2.5 - empastadas * 2)
     if media < 70:
-        m = Metrica(puntaje, "Subexpuesta (oscura)",
-                    "Busque más luz o suba la exposición; evite tener una ventana o lámpara detrás del sujeto.", media)
+        m = Metrica(puntaje, "Underexposed (dark)",
+                    "Find more light or raise the exposure; avoid having a window or lamp behind the subject.", media)
     elif media > 185:
-        m = Metrica(puntaje, "Sobreexpuesta (muy clara)",
-                    "Baje la exposición tocando la zona más clara de la pantalla antes de disparar.", media)
+        m = Metrica(puntaje, "Overexposed (too bright)",
+                    "Lower the exposure by tapping the brightest area of the screen before shooting.", media)
     elif quemadas > 5:
-        m = Metrica(puntaje, "Luces quemadas",
-                    f"El {quemadas:.0f} % de la imagen es blanco puro y perdió detalle. Baje un poco la exposición.", media)
+        m = Metrica(puntaje, "Blown highlights",
+                    f"{quemadas:.0f}% of the image is pure white and has lost detail. Lower the exposure a little.", media)
     elif empastadas > 10:
-        m = Metrica(puntaje, "Sombras sin detalle",
-                    f"El {empastadas:.0f} % de la imagen es negro puro. Ilumine las sombras o active el modo HDR.", media)
+        m = Metrica(puntaje, "Crushed shadows",
+                    f"{empastadas:.0f}% of the image is pure black. Light the shadows or turn on HDR mode.", media)
     else:
-        m = Metrica(puntaje, "Exposición correcta", "La luz está bien distribuida.", media)
+        m = Metrica(puntaje, "Correct exposure", "Light is well distributed.", media)
     histograma = np.histogram(lum, bins=32, range=(0, 256))[0]
     detalle = {"brillo_medio": round(media, 1), "luces_quemadas_pct": round(quemadas, 1),
                "sombras_empastadas_pct": round(empastadas, 1),
@@ -113,12 +113,12 @@ def contraste(lum: np.ndarray) -> Metrica:
     desv = float(lum.std())
     puntaje = _entre((desv - 20) / 40 * 100)                      # desv 20 → 0 · desv 60 → 100
     if desv < 30:
-        return Metrica(puntaje, "Contraste bajo (imagen plana)",
-                       "Busque luz lateral o un fondo que se diferencie del sujeto.", desv)
+        return Metrica(puntaje, "Low contrast (flat image)",
+                       "Look for side lighting or a background that stands out from the subject.", desv)
     if desv > 85:
-        return Metrica(_entre(100 - (desv - 85) * 2), "Contraste muy alto",
-                       "La luz es muy dura; pruebe a la sombra o con luz difusa.", desv)
-    return Metrica(puntaje, "Buen contraste", "Hay buena separación entre zonas claras y oscuras.", desv)
+        return Metrica(_entre(100 - (desv - 85) * 2), "Very high contrast",
+                       "The light is too harsh; try in the shade or with diffused light.", desv)
+    return Metrica(puntaje, "Good contrast", "Light and dark areas are well separated.", desv)
 
 
 def color(rgb: np.ndarray) -> dict:
@@ -126,21 +126,21 @@ def color(rgb: np.ndarray) -> dict:
     maximo, minimo = rgb.max(axis=2), rgb.min(axis=2)
     saturacion = float(np.where(maximo > 0, (maximo - minimo) / np.maximum(maximo, 1), 0).mean() * 100)
     if saturacion < 6:
-        tono, consejo = "Blanco y negro / neutro", "Imagen prácticamente sin color."
+        tono, consejo = "Black and white / neutral", "Image with almost no color."
     elif r - b > 22:
-        tono, consejo = "Dominante cálida (amarilla o rojiza)", "Típica de luz de bombillo o atardecer. Ajuste el balance de blancos si no fue intencional."
+        tono, consejo = "Warm cast (yellow or reddish)", "Typical of light bulbs or sunsets. Adjust the white balance if it was not intentional."
     elif b - r > 22:
-        tono, consejo = "Dominante fría (azulada)", "Típica de sombra o pantallas. Ajuste el balance de blancos si no fue intencional."
+        tono, consejo = "Cool cast (bluish)", "Typical of shade or screens. Adjust the white balance if it was not intentional."
     elif g - (r + b) / 2 > 15:
-        tono, consejo = "Dominante verdosa", "Común con luz fluorescente. Corrija el tinte en la edición."
+        tono, consejo = "Greenish cast", "Common under fluorescent light. Correct the tint when editing."
     else:
-        tono, consejo = "Balance neutro", "Los colores se ven naturales."
+        tono, consejo = "Neutral balance", "Colors look natural."
     return {"promedio_rgb": [round(r), round(g), round(b)], "saturacion_pct": round(saturacion, 1),
             "tono": tono, "consejo": consejo}
 
 
 def paleta(rgb: np.ndarray, k: int = 6, muestras: int = 6000, semilla: int = 0) -> list[dict]:
-    """Colores dominantes por k-means (k-means++ para elegir los centros iniciales)."""
+    """Dominant colors via k-means (k-means++ to choose the initial centers)."""
     px = rgb.reshape(-1, 3)
     rng = np.random.default_rng(semilla)
     if len(px) > muestras:
@@ -163,12 +163,12 @@ def paleta(rgb: np.ndarray, k: int = 6, muestras: int = 6000, semilla: int = 0) 
              "porcentaje": round(float(conteo[i] * 100), 1)} for i in orden if conteo[i] > 0]
 
 
-# ---------------------------------------------------------------- metadatos
+# ---------------------------------------------------------------- metadata
 TAGS = {v: k for k, v in ExifTags.TAGS.items()}
 
 
 def _num(v):
-    if isinstance(v, tuple) and len(v) == 2:       # algunas cámaras/editores guardan fracciones como (numerador, denominador)
+    if isinstance(v, tuple) and len(v) == 2:       # some cameras/editors store fractions as (numerator, denominator)
         return v[0] / v[1] if v[1] else None
     try:
         return float(v)
@@ -187,7 +187,7 @@ def _gps_a_decimal(valores, ref) -> float | None:
 
 def metadatos(img: Image.Image) -> dict:
     exif = img.getexif()
-    sub = exif.get_ifd(0x8769)         # Exif IFD: datos de la toma
+    sub = exif.get_ifd(0x8769)         # Exif IFD: shot data
     gps = exif.get_ifd(0x8825)         # GPS IFD
     t = lambda nombre: sub.get(TAGS[nombre], exif.get(TAGS[nombre]))  # noqa: E731
 
@@ -212,7 +212,7 @@ def metadatos(img: Image.Image) -> dict:
             "campos_encontrados": campos}
 
 
-# ---------------------------------------------------------------- resultado completo
+# ---------------------------------------------------------------- full result
 def analizar(datos: bytes) -> dict:
     img = abrir(datos)
     rgb = _rgb_reducida(img)
@@ -226,8 +226,8 @@ def analizar(datos: bytes) -> dict:
         "archivo": {"formato": img.format, "ancho": ancho, "alto": alto,
                     "megapixeles": round(ancho * alto / 1e6, 1), "bytes": len(datos)},
         "puntaje_global": global_,
-        "calificacion": ("Excelente" if global_ >= 80 else "Buena" if global_ >= 60 else
-                         "Mejorable" if global_ >= 40 else "Deficiente"),
+        "calificacion": ("Excellent" if global_ >= 80 else "Good" if global_ >= 60 else
+                         "Fair" if global_ >= 40 else "Poor"),
         "nitidez": n.dict(),
         "exposicion": {**e.dict(), **detalle_e},
         "contraste": c.dict(),
@@ -238,14 +238,14 @@ def analizar(datos: bytes) -> dict:
 
 
 def limpiar(datos: bytes) -> tuple[bytes, str]:
-    """Devuelve la imagen sin ningún metadato (EXIF, GPS, XMP, textos), con la orientación ya aplicada."""
+    """Returns the image without any metadata (EXIF, GPS, XMP, text chunks), with orientation already applied."""
     img = ImageOps.exif_transpose(abrir(datos))
     formato = abrir(datos).format
     if img.mode not in ("RGB", "RGBA", "L"):
         img = img.convert("RGBA" if "A" in img.getbands() or "transparency" in img.info else "RGB")
     if formato == "JPEG" and img.mode == "RGBA":
         img = img.convert("RGB")
-    limpia = Image.frombytes(img.mode, img.size, img.tobytes())   # imagen nueva: solo píxeles, sin info
+    limpia = Image.frombytes(img.mode, img.size, img.tobytes())   # new image: pixels only, no info
     salida = io.BytesIO()
     opciones = {"JPEG": {"quality": 95, "subsampling": 0}, "WEBP": {"quality": 95}, "PNG": {"optimize": True}}
     limpia.save(salida, format=formato, **opciones[formato])

@@ -1,21 +1,21 @@
-// Dos modos:
-//  - Con API (normal): en desarrollo Vite redirige /api a FastAPI; en producción se define VITE_API_URL.
-//  - Navegador (VITE_MODO=navegador, la demo de GitHub Pages): el análisis corre en el navegador con Pyodide.
+// Two modes:
+//  - With the API (default): in development Vite proxies /api to FastAPI; in production set VITE_API_URL.
+//  - Browser (VITE_MODO=navegador, the GitHub Pages demo): the analysis runs in the browser with Pyodide.
 export const MODO_NAVEGADOR = import.meta.env.VITE_MODO === "navegador";
 const BASE = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
 
 async function enviar(ruta, archivo) {
   const form = new FormData();
-  form.append("imagen", archivo, archivo.name || "foto.jpg");
+  form.append("imagen", archivo, archivo.name || "photo.jpg");
   let r;
   try {
     r = await fetch(`${BASE}${ruta}`, { method: "POST", body: form });
   } catch {
-    throw new Error("No hay conexión con el servidor de análisis. ¿Está encendida la API?");
+    throw new Error("Cannot reach the analysis server. Is the API running?");
   }
   if (!r.ok) {
     const e = await r.json().catch(() => ({}));
-    throw new Error(typeof e.detail === "string" ? e.detail : `Error ${r.status} del servidor`);
+    throw new Error(typeof e.detail === "string" ? e.detail : `Server error ${r.status}`);
   }
   return r;
 }
@@ -26,8 +26,8 @@ export async function analizarFoto(archivo) {
 }
 
 function nombreLimpio(archivo, ext) {
-  const base = (archivo.name || "foto").replace(/\.[^.]+$/, "").replace(/[^\p{L}\p{N}_-]/gu, "").slice(0, 60) || "foto";
-  return `${base}_sin_metadatos.${ext}`;
+  const base = (archivo.name || "photo").replace(/\.[^.]+$/, "").replace(/[^\p{L}\p{N}_-]/gu, "").slice(0, 60) || "photo";
+  return `${base}_no_metadata.${ext}`;
 }
 
 export async function descargarSinMetadatos(archivo) {
@@ -37,7 +37,7 @@ export async function descargarSinMetadatos(archivo) {
     blob = r.blob; nombre = nombreLimpio(archivo, r.ext);
   } else {
     const r = await enviar("/api/limpiar", archivo);
-    nombre = /filename="([^"]+)"/.exec(r.headers.get("Content-Disposition") || "")?.[1] || "foto_sin_metadatos.jpg";
+    nombre = /filename="([^"]+)"/.exec(r.headers.get("Content-Disposition") || "")?.[1] || "photo_no_metadata.jpg";
     blob = await r.blob();
   }
   const url = URL.createObjectURL(blob);

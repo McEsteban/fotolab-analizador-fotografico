@@ -1,5 +1,5 @@
-// Modo navegador (demo en GitHub Pages): corre el MISMO motor de backend/analisis.py dentro del navegador
-// con Pyodide (Python compilado a WebAssembly) + NumPy + Pillow. La foto no sale del equipo de quien la analiza.
+// Browser mode (GitHub Pages demo): runs the SAME engine from backend/analisis.py inside the browser
+// with Pyodide (Python compiled to WebAssembly) + NumPy + Pillow. The photo never leaves the user's device.
 import codigoAnalisis from "../../backend/analisis.py?raw";
 
 const PYODIDE = "https://cdn.jsdelivr.net/pyodide/v0.27.2/full/";
@@ -7,7 +7,7 @@ let motor = null;
 
 function cargarScript(src) {
   return new Promise((ok, falla) => {
-    const s = Object.assign(document.createElement("script"), { src, onload: ok, onerror: () => falla(new Error("No se pudo descargar el motor de análisis. Revise la conexión.")) });
+    const s = Object.assign(document.createElement("script"), { src, onload: ok, onerror: () => falla(new Error("Could not download the analysis engine. Check your connection.")) });
     document.head.appendChild(s);
   });
 }
