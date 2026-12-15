@@ -6,6 +6,7 @@ Aplicación web que evalúa la **calidad técnica de una fotografía** (nitidez,
 extrae su **paleta de colores** y revela los **metadatos ocultos** que viajan con el archivo, como la cámara,
 la fecha y la **ubicación GPS** donde se tomó. Permite descargar la foto **sin metadatos** para compartirla con seguridad.
 
+[![Pruebas](https://github.com/McEsteban/fotolab-analizador-fotografico/actions/workflows/pruebas.yml/badge.svg)](https://github.com/McEsteban/fotolab-analizador-fotografico/actions/workflows/pruebas.yml)
 ![React](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=white)
 ![Vite](https://img.shields.io/badge/Vite-5-646CFF?logo=vite&logoColor=white)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-3-06B6D4?logo=tailwindcss&logoColor=white)
