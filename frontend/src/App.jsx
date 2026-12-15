@@ -3,7 +3,9 @@ import { Camera, ImageUp, Loader2, RotateCcw, ScanSearch, AlertTriangle, Sparkle
 import Subida from "./components/Subida.jsx";
 import Camara from "./components/Camara.jsx";
 import Resultados from "./components/Resultados.jsx";
-import { analizarFoto } from "./api.js";
+import { analizarFoto, MODO_NAVEGADOR } from "./api.js";
+
+const RECURSO = (nombre) => `${import.meta.env.BASE_URL}${nombre}`;
 
 export default function App() {
   const [modo, setModo] = useState("subir");
@@ -19,7 +21,7 @@ export default function App() {
   async function probarEjemplo(analizarYa = false) {
     setError(null);
     try {
-      const b = await (await fetch("/ejemplo.jpg")).blob();
+      const b = await (await fetch(RECURSO("ejemplo.jpg"))).blob();
       const f = new File([b], "ejemplo.jpg", { type: "image/jpeg" });
       elegir(f);
       if (analizarYa) await analizar(f);
@@ -45,7 +47,7 @@ export default function App() {
   return (
     <div className="min-h-screen bg-[radial-gradient(ellipse_at_top,_#1e1b4b_0%,_#020617_60%)]">
       <header className="max-w-6xl mx-auto px-5 pt-8 pb-6 flex items-center gap-3">
-        <img src="/icono.svg" alt="" className="w-11 h-11" />
+        <img src={RECURSO("icono.svg")} alt="" className="w-11 h-11" />
         <div>
           <h1 className="text-2xl font-extrabold tracking-tight">
             Foto<span className="bg-gradient-to-r from-violet-400 to-cyan-400 bg-clip-text text-transparent">Lab</span>
@@ -53,6 +55,13 @@ export default function App() {
           <p className="text-sm text-slate-400">Analizador de calidad fotográfica</p>
         </div>
       </header>
+      {MODO_NAVEGADOR && (
+        <div className="max-w-6xl mx-auto px-5 -mt-2 mb-4">
+          <p className="text-xs sm:text-sm text-cyan-200/90 bg-cyan-500/10 border border-cyan-400/20 rounded-xl px-4 py-2.5">
+            Demo en línea: el análisis corre <b>dentro de su navegador</b> (el mismo motor en Python, con Pyodide). La foto no se sube a ningún servidor.
+          </p>
+        </div>
+      )}
 
       <main className="max-w-6xl mx-auto px-5 pb-16">
         {!archivo && (
@@ -92,6 +101,9 @@ export default function App() {
                   className="mt-4 w-full flex items-center justify-center gap-2 py-3 rounded-xl font-bold bg-gradient-to-r from-violet-600 to-cyan-600 hover:brightness-110 disabled:opacity-60">
                   {analizando ? <><Loader2 className="animate-spin" size={20} /> Analizando…</> : <><ScanSearch size={20} /> Analizar foto</>}
                 </button>
+              )}
+              {analizando && MODO_NAVEGADOR && (
+                <p className="mt-2 text-xs text-slate-400 text-center">La primera vez se descarga el motor de análisis (Python en el navegador, unos segundos).</p>
               )}
               <button onClick={reiniciar} className="mt-2 w-full flex items-center justify-center gap-2 py-2.5 rounded-xl border border-slate-700 text-slate-300 hover:bg-slate-800">
                 <RotateCcw size={16} /> Elegir otra foto

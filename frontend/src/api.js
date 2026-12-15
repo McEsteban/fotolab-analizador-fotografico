@@ -1,4 +1,7 @@
-// En desarrollo Vite redirige /api a FastAPI. En producción se define VITE_API_URL (por ejemplo https://api.midominio.com).
+// Dos modos:
+//  - Con API (normal): en desarrollo Vite redirige /api a FastAPI; en producción se define VITE_API_URL.
+//  - Navegador (VITE_MODO=navegador, la demo de GitHub Pages): el análisis corre en el navegador con Pyodide.
+export const MODO_NAVEGADOR = import.meta.env.VITE_MODO === "navegador";
 const BASE = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
 
 async function enviar(ruta, archivo) {
@@ -17,12 +20,27 @@ async function enviar(ruta, archivo) {
   return r;
 }
 
-export const analizarFoto = async (archivo) => (await enviar("/api/analizar", archivo)).json();
+export async function analizarFoto(archivo) {
+  if (MODO_NAVEGADOR) return (await import("./motorNavegador.js")).analizarEnNavegador(archivo);
+  return (await enviar("/api/analizar", archivo)).json();
+}
+
+function nombreLimpio(archivo, ext) {
+  const base = (archivo.name || "foto").replace(/\.[^.]+$/, "").replace(/[^\p{L}\p{N}_-]/gu, "").slice(0, 60) || "foto";
+  return `${base}_sin_metadatos.${ext}`;
+}
 
 export async function descargarSinMetadatos(archivo) {
-  const r = await enviar("/api/limpiar", archivo);
-  const nombre = /filename="([^"]+)"/.exec(r.headers.get("Content-Disposition") || "")?.[1] || "foto_sin_metadatos.jpg";
-  const url = URL.createObjectURL(await r.blob());
+  let blob, nombre;
+  if (MODO_NAVEGADOR) {
+    const r = await (await import("./motorNavegador.js")).limpiarEnNavegador(archivo);
+    blob = r.blob; nombre = nombreLimpio(archivo, r.ext);
+  } else {
+    const r = await enviar("/api/limpiar", archivo);
+    nombre = /filename="([^"]+)"/.exec(r.headers.get("Content-Disposition") || "")?.[1] || "foto_sin_metadatos.jpg";
+    blob = await r.blob();
+  }
+  const url = URL.createObjectURL(blob);
   const a = Object.assign(document.createElement("a"), { href: url, download: nombre });
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);

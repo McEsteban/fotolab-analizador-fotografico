@@ -13,6 +13,8 @@ la fecha y la **ubicación GPS** donde se tomó. Permite descargar la foto **sin
 ![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688?logo=fastapi&logoColor=white)
 ![NumPy](https://img.shields.io/badge/NumPy-Pillow-013243?logo=numpy&logoColor=white)
 
+<p align="center"><a href="https://mcesteban.github.io/fotolab-analizador-fotografico/"><b>▶ Probar la demo en línea</b></a> · sin instalar nada; la foto no sale de su navegador</p>
+
 <p align="center"><img src="docs/resultados.png" width="820" alt="Resultados del análisis de una foto de ejemplo"></p>
 
 ---
@@ -65,6 +67,16 @@ ficticia, para ver la alerta de privacidad sin usar fotos propias.
 | `FOTOLAB_MAX_MB` | API | Tamaño máximo por imagen | `15` |
 | `FOTOLAB_CORS` | API | Direcciones autorizadas (separadas por coma) | `http://localhost:5173` |
 | `VITE_API_URL` | Pantallas | Dirección de la API en producción | la misma del sitio (`/api`) |
+
+### Demo sin servidor (GitHub Pages)
+Con `VITE_MODO=navegador` las pantallas no llaman a la API: cargan **el mismo `backend/analisis.py`** en el navegador
+con [Pyodide](https://pyodide.org) (Python compilado a WebAssembly, con NumPy y Pillow). Así la demo pública funciona
+como un sitio estático y la foto nunca se sube. El flujo `.github/workflows/demo.yml` la compila y publica en cada cambio.
+
+```bash
+cd frontend
+VITE_MODO=navegador npm run dev      # probar el modo navegador en local
+```
 
 ## API
 
