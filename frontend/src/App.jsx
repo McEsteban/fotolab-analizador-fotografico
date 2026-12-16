@@ -17,18 +17,18 @@ export default function App() {
 
   useEffect(() => () => vista && URL.revokeObjectURL(vista), [vista]);
 
-  // Sample photo (synthetic landscape with a fictitious GPS location). With ?ejemplo in the URL it is analyzed automatically.
+  // Sample photo (synthetic landscape with a fictitious GPS location). With ?sample (or ?ejemplo) in the URL it is analyzed automatically.
   async function probarEjemplo(analizarYa = false) {
     setError(null);
     try {
-      const b = await (await fetch(RECURSO("ejemplo.jpg"))).blob();
-      const f = new File([b], "ejemplo.jpg", { type: "image/jpeg" });
+      const b = await (await fetch(RECURSO("sample.jpg"))).blob();
+      const f = new File([b], "sample.jpg", { type: "image/jpeg" });
       elegir(f);
       if (analizarYa) await analizar(f);
     } catch { setError("Could not load the sample photo."); }
   }
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).has("ejemplo")) probarEjemplo(true);
+    if (new URLSearchParams(window.location.search).has("sample") || new URLSearchParams(window.location.search).has("ejemplo")) probarEjemplo(true);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const elegir = (f) => {

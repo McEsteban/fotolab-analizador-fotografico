@@ -31,6 +31,6 @@ sub = exif.get_ifd(0x8769)
 sub.update({0x8827: 200, 0x829A: IFDRational(1, 500), 0x829D: IFDRational(56, 10), 0x920A: IFDRational(35, 1),
             0x9003: "2026:06:21 17:45:10", 0xA434: "Sample lens 35mm"})
 exif.get_ifd(0x8825).update({1: "N", 2: (9.0, 58.0, 48.0), 3: "W", 4: (83.0, 51.0, 9.0)})   # fictitious coordinates
-destino = Path(__file__).resolve().parents[1] / "frontend" / "public" / "ejemplo.jpg"
+destino = Path(__file__).resolve().parents[1] / "frontend" / "public" / "sample.jpg"
 img.save(destino, "JPEG", quality=90, exif=exif)
 print("Sample photo saved to", destino)

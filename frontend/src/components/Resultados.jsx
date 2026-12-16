@@ -150,10 +150,10 @@ function Paleta({ colores }) {
   );
 }
 
-// "2026:06:21 17:45:10" (EXIF format) → "21/06/2026 17:45"
+// "2026:06:21 17:45:10" (EXIF format) → "06/21/2026 17:45"
 const fechaLegible = (f) => {
   const m = /^(\d{4}):(\d{2}):(\d{2})[ T](\d{2}):(\d{2})/.exec(f || "");
-  return m ? `${m[3]}/${m[2]}/${m[1]} ${m[4]}:${m[5]}` : f;
+  return m ? `${m[2]}/${m[3]}/${m[1]} ${m[4]}:${m[5]}` : f;
 };
 
 const NOMBRES = { camara: "Camera", lente: "Lens", fecha: "Date taken", iso: "ISO", apertura: "Aperture",
